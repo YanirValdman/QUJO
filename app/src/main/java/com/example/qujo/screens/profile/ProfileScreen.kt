@@ -12,16 +12,42 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.qujo.data.Application
+import com.example.qujo.data.FirestoreRepository
+import com.example.qujo.data.UserProfile
 
 @Composable
-fun ProfileScreen(applications: List<Application>) {
-
+fun ProfileScreen(
+    applications: List<Application>,
+    userId: String,
+    repository: FirestoreRepository
+) {
     var fullName by remember { mutableStateOf("") }
     var age by remember { mutableStateOf("") }
     var city by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
 
-    var saved by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("") }
+    var messageColor by remember { mutableStateOf(Color.Gray) }
+    var isSaving by remember { mutableStateOf(false) }
+
+    // טעינת הפרופיל מ-Firestore בפתיחת המסך
+    LaunchedEffect(userId) {
+        repository.getProfile(
+            userId = userId,
+            onProfileLoaded = { profile ->
+                if (profile != null) {
+                    fullName = profile.fullName
+                    age = profile.age
+                    city = profile.city
+                    description = profile.description
+                }
+            },
+            onError = { error ->
+                message = error
+                messageColor = Color.Red
+            }
+        )
+    }
 
     Column(
         modifier = Modifier
@@ -42,7 +68,7 @@ fun ProfileScreen(applications: List<Application>) {
             value = fullName,
             onValueChange = {
                 fullName = it
-                saved = false
+                message = ""
             },
             label = { Text("שם מלא") },
             modifier = Modifier.fillMaxWidth()
@@ -54,7 +80,7 @@ fun ProfileScreen(applications: List<Application>) {
             value = age,
             onValueChange = {
                 age = it
-                saved = false
+                message = ""
             },
             label = { Text("גיל") },
             modifier = Modifier.fillMaxWidth()
@@ -66,7 +92,7 @@ fun ProfileScreen(applications: List<Application>) {
             value = city,
             onValueChange = {
                 city = it
-                saved = false
+                message = ""
             },
             label = { Text("עיר מגורים") },
             modifier = Modifier.fillMaxWidth()
@@ -78,7 +104,7 @@ fun ProfileScreen(applications: List<Application>) {
             value = description,
             onValueChange = {
                 description = it
-                saved = false
+                message = ""
             },
             label = { Text("קצת עליי") },
             modifier = Modifier.fillMaxWidth(),
@@ -89,35 +115,56 @@ fun ProfileScreen(applications: List<Application>) {
 
         Button(
             onClick = {
-                saved = true
+                if (
+                    fullName.isBlank() ||
+                    age.isBlank() ||
+                    city.isBlank() ||
+                    description.isBlank()
+                ) {
+                    message = "יש להשלים את כל הפרטים"
+                    messageColor = Color.Red
+                } else {
+                    isSaving = true
+                    message = ""
+
+                    val profile = UserProfile(
+                        fullName = fullName,
+                        age = age,
+                        city = city,
+                        description = description
+                    )
+
+                    repository.saveProfile(
+                        userId = userId,
+                        profile = profile
+                    ) { success, error ->
+                        isSaving = false
+
+                        if (success) {
+                            message = "הפרופיל נשמר בהצלחה!"
+                            messageColor = Color(0xFF2E7D32)
+                        } else {
+                            message = error ?: "שגיאה בשמירת הפרופיל"
+                            messageColor = Color.Red
+                        }
+                    }
+                }
             },
+            enabled = !isSaving,
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(
                 containerColor = Color(0xFF123F73)
             )
         ) {
-            Text("שמירת פרופיל")
+            Text(if (isSaving) "שומר..." else "שמירת פרופיל")
         }
 
-        if (saved) {
-            if (
-                fullName.isBlank() ||
-                age.isBlank() ||
-                city.isBlank() ||
-                description.isBlank()
-            ) {
-                Text(
-                    text = "יש להשלים את כל הפרטים",
-                    color = Color.Red,
-                    modifier = Modifier.padding(top = 12.dp)
-                )
-            } else {
-                Text(
-                    text = "הפרופיל נשמר בהצלחה!",
-                    color = Color(0xFF2E7D32),
-                    modifier = Modifier.padding(top = 12.dp)
-                )
-            }
+        if (message.isNotEmpty()) {
+            Text(
+                text = message,
+                color = messageColor,
+                modifier = Modifier.padding(top = 12.dp)
+            )
         }
 
         Spacer(modifier = Modifier.height(32.dp))
@@ -135,7 +182,6 @@ fun ProfileScreen(applications: List<Application>) {
             Text("עדיין לא הגשת מועמדות לאף עבודה.")
         } else {
             applications.forEach { application ->
-
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -162,17 +208,19 @@ fun ProfileScreen(applications: List<Application>) {
 
                         Spacer(modifier = Modifier.height(12.dp))
 
-                        Text(
-                            text = "ההודעה ששלחת:"
-                        )
+                        Text("ההודעה ששלחת:")
 
-                        Text(text = application.message)
+                        Text(application.message)
 
                         Spacer(modifier = Modifier.height(8.dp))
 
                         Text(
-                            text = "סטטוס: ממתינה",
-                            color = Color(0xFFE69500),
+                            text = "סטטוס: ${application.status}",
+                            color = when (application.status) {
+                                "התקבלה" -> Color(0xFF2E7D32)
+                                "נדחתה" -> Color.Red
+                                else -> Color(0xFFE69500)
+                            },
                             fontWeight = FontWeight.Bold
                         )
                     }

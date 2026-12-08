@@ -26,6 +26,7 @@ import com.google.firebase.firestore.ListenerRegistration
 
 @Composable
 fun AppNavigation() {
+
     val navController = rememberNavController()
     val auth = remember { FirebaseAuth.getInstance() }
     val repository = remember { FirestoreRepository() }
@@ -54,6 +55,14 @@ fun AppNavigation() {
         mutableStateListOf<Application>()
     }
 
+    val employerApplications = remember {
+        mutableStateListOf<Application>()
+    }
+
+    var applicationsError by remember {
+        mutableStateOf<String?>(null)
+    }
+
     var selectedJob by remember {
         mutableStateOf<Job?>(null)
     }
@@ -66,6 +75,7 @@ fun AppNavigation() {
         mutableStateOf<String?>(null)
     }
 
+    // טעינת העבודות
     DisposableEffect(isLoggedIn) {
         var registration: ListenerRegistration? = null
 
@@ -82,6 +92,60 @@ fun AppNavigation() {
             )
         } else {
             jobs.clear()
+        }
+
+        onDispose {
+            registration?.remove()
+        }
+    }
+
+    // טעינת המועמדויות של המעסיק
+    DisposableEffect(isLoggedIn, auth.currentUser?.uid) {
+        var registration: ListenerRegistration? = null
+
+        val userId = auth.currentUser?.uid
+
+        if (isLoggedIn && userId != null) {
+            registration = repository.listenToApplications(
+                ownerId = userId,
+                onApplicationsChanged = { updatedApplications ->
+                    employerApplications.clear()
+                    employerApplications.addAll(updatedApplications)
+                    applicationsError = null
+                },
+                onError = { error ->
+                    applicationsError = error
+                }
+            )
+        } else {
+            employerApplications.clear()
+        }
+
+        onDispose {
+            registration?.remove()
+        }
+    }
+
+    // טעינת המועמדויות של העובד
+    DisposableEffect(isLoggedIn, auth.currentUser?.uid) {
+        var registration: ListenerRegistration? = null
+
+        val userId = auth.currentUser?.uid
+
+        if (isLoggedIn && userId != null) {
+            registration = repository.listenToMyApplications(
+                applicantId = userId,
+                onApplicationsChanged = { updatedApplications ->
+                    applications.clear()
+                    applications.addAll(updatedApplications)
+                    applicationsError = null
+                },
+                onError = { error ->
+                    applicationsError = error
+                }
+            )
+        } else {
+            applications.clear()
         }
 
         onDispose {
@@ -139,6 +203,7 @@ fun AppNavigation() {
             ) {
                 NavigationBar {
                     if (!isEmployer) {
+
                         NavigationBarItem(
                             selected = currentRoute == "home",
                             onClick = {
@@ -160,7 +225,9 @@ fun AppNavigation() {
                             icon = { Text("●") },
                             label = { Text("פרופיל") }
                         )
+
                     } else {
+
                         NavigationBarItem(
                             selected = currentRoute == "createjob",
                             onClick = {
@@ -204,6 +271,7 @@ fun AppNavigation() {
             startDestination = "login",
             modifier = Modifier.padding(innerPadding)
         ) {
+
             composable("login") {
                 LoginScreen(
                     onLoginSuccess = {
@@ -281,6 +349,7 @@ fun AppNavigation() {
                             repository.addJob(
                                 newJob.copy(ownerId = userId)
                             ) { success, error ->
+
                                 if (success) {
                                     navController.navigate("myjobs") {
                                         launchSingleTop = true
@@ -295,9 +364,15 @@ fun AppNavigation() {
             }
 
             composable("profile") {
-                ProfileScreen(
-                    applications = applications
-                )
+                val userId = auth.currentUser?.uid
+
+                if (userId != null) {
+                    ProfileScreen(
+                        applications = applications,
+                        userId = userId,
+                        repository = repository
+                    )
+                }
             }
 
             composable("apply") {
@@ -310,9 +385,21 @@ fun AppNavigation() {
                             navController.popBackStack()
                         },
                         onSubmit = { application ->
-                            applications.add(application)
-                            navController.navigate("home") {
-                                launchSingleTop = true
+                            val userId = auth.currentUser?.uid
+
+                            if (userId != null) {
+                                repository.addApplication(
+                                    application.copy(applicantId = userId)
+                                ) { success, error ->
+
+                                    if (success) {
+                                        navController.navigate("home") {
+                                            launchSingleTop = true
+                                        }
+                                    } else {
+                                        jobsError = error
+                                    }
+                                }
                             }
                         }
                     )
@@ -320,19 +407,17 @@ fun AppNavigation() {
             }
 
             composable("manageapplications") {
-                val userId = auth.currentUser?.uid
-
                 ManageApplicationsScreen(
-                    applications = applications.filter {
-                        it.job.ownerId == userId
-                    },
+                    applications = employerApplications,
                     onUpdateStatus = { application, newStatus ->
-                        val index = applications.indexOf(application)
+                        repository.updateApplicationStatus(
+                            applicationId = application.id,
+                            newStatus = newStatus
+                        ) { success, error ->
 
-                        if (index != -1) {
-                            applications[index] = application.copy(
-                                status = newStatus
-                            )
+                            if (!success) {
+                                applicationsError = error
+                            }
                         }
                     }
                 )
