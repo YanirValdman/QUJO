@@ -1,3 +1,4 @@
+
 package com.example.qujo.screens.home
 
 import androidx.compose.foundation.layout.Arrangement
@@ -10,11 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -25,51 +22,24 @@ import androidx.compose.ui.unit.sp
 import com.example.qujo.components.JobCard
 import com.example.qujo.data.Job
 import com.example.qujo.screens.jobdetails.JobDetailsScreen
-import com.example.qujo.screens.jobdetails.JobDetailsScreen
 
 @Composable
-fun HomeScreen() {
-
+fun HomeScreen(
+    jobs: List<Job>,
+    onDeleteJob: (Job) -> Unit,
+    onApplyJob: (Job) -> Unit
+) {
     var selectedJob by remember {
         mutableStateOf<Job?>(null)
     }
 
-    val jobs = listOf(
-        Job(
-            "עוזר בחנות",
-            "באר שבע · עבודה חד פעמית",
-            "35 ₪ לשעה",
-            "עזרה בסידור מוצרים, ארגון מדפים ושירות לקוחות."
-        ),
-        Job(
-            "דוגווקר",
-            "באר שבע · עבודה זמנית",
-            "40 ₪ לשעה",
-            "הליכה עם שלושה כלבים מתוקים."
-        ),
-        Job(
-            "חלוקת פליירים",
-            "באר שבע · עבודה בסופי שבוע",
-            "30 ₪ לשעה",
-            "חלוקת פליירים באזור העיר."
-        ),
-        Job(
-            "עזרה בשיעורי בית",
-            "באר שבע · עבודה זמנית",
-            "45 ₪ לשעה",
-            "עזרה לתלמידים בשיעורי בית."
-        )
-    )
-
     if (selectedJob == null) {
-
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-
             Text(
                 text = "QUJO",
                 fontSize = 32.sp,
@@ -98,13 +68,18 @@ fun HomeScreen() {
                 }
             }
         }
-
     } else {
-
         JobDetailsScreen(
             job = selectedJob!!,
             onBack = {
                 selectedJob = null
+            },
+            onDelete = {
+                onDeleteJob(selectedJob!!)
+                selectedJob = null
+            },
+            onApply = {
+                onApplyJob(selectedJob!!)
             }
         )
     }

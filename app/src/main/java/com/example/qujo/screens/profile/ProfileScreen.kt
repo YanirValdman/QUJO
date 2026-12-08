@@ -11,9 +11,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.qujo.data.Application
 
 @Composable
-fun ProfileScreen() {
+fun ProfileScreen(applications: List<Application>) {
 
     var fullName by remember { mutableStateOf("") }
     var age by remember { mutableStateOf("") }
@@ -28,7 +29,6 @@ fun ProfileScreen() {
             .verticalScroll(rememberScrollState())
             .padding(24.dp)
     ) {
-
         Text(
             text = "הפרופיל האישי שלי",
             fontSize = 28.sp,
@@ -107,8 +107,8 @@ fun ProfileScreen() {
                 description.isBlank()
             ) {
                 Text(
-                    text = "השלם פרטים UwU!",
-                    color = Color(0xFFFF0000),
+                    text = "יש להשלים את כל הפרטים",
+                    color = Color.Red,
                     modifier = Modifier.padding(top = 12.dp)
                 )
             } else {
@@ -117,6 +117,66 @@ fun ProfileScreen() {
                     color = Color(0xFF2E7D32),
                     modifier = Modifier.padding(top = 12.dp)
                 )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(32.dp))
+
+        Text(
+            text = "המועמדויות שלי",
+            fontSize = 24.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color(0xFF123F73)
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        if (applications.isEmpty()) {
+            Text("עדיין לא הגשת מועמדות לאף עבודה.")
+        } else {
+            applications.forEach { application ->
+
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 12.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp)
+                    ) {
+                        Text(
+                            text = application.job.title,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        Text(
+                            text = "מיקום: ${application.job.location}"
+                        )
+
+                        Text(
+                            text = "תשלום: ${application.job.payment}"
+                        )
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        Text(
+                            text = "ההודעה ששלחת:"
+                        )
+
+                        Text(text = application.message)
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        Text(
+                            text = "סטטוס: ממתינה",
+                            color = Color(0xFFE69500),
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
             }
         }
     }
